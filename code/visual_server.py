@@ -264,8 +264,11 @@ sim_manager: Optional[SimulationManager] = None
 
 
 class IndexHandler(tornado.web.RequestHandler):
+    def initialize(self, dashboard_mode="standalone"):
+        self.dashboard_mode = dashboard_mode
+
     def get(self):
-        self.render("index.html")
+        self.render("index.html", dashboard_mode=self.dashboard_mode)
 
 
 class WebSocketHandler(tornado.websocket.WebSocketHandler):

@@ -1,5 +1,5 @@
 """
-unity_backend/sensory_encoder.py
+game_backend/sensory_encoder.py
 
 Translates Unity 3D game observations (compound eye vision angles, collider contact)
 into biological firing frequencies (Hz) for the 5,000-neuron connectome subnetwork.

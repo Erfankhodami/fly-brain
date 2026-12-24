@@ -24,7 +24,7 @@ flowchart TD
     end
 
     subgraph Python_Server ["Python Connectome Engine (Server on RTX 3050 GPU)"]
-        WS_SERVER["unity_backend/game_server.py (/game_ws Endpoint)"] --> PARSE["Unpack Sensory Drive to Firing Rates (Hz)"]
+        WS_SERVER["game_backend/game_server.py (/game_ws Endpoint)"] --> PARSE["Unpack Sensory Drive to Firing Rates (Hz)"]
         PARSE --> GPU["RealtimeSubnetLIF Engine (PyTorch CUDA Graph)"]
         
         subgraph Subnet_5k ["5,000-Neuron Subnetwork"]
@@ -47,7 +47,7 @@ flowchart TD
 ### 1. Launch the Game Backend Server:
 ```bash
 # From repository root (WSL or Windows with CUDA):
-python unity_backend/game_server.py --port 8080 --device cuda
+python game_backend/game_server.py --port 8080 --device cuda
 ```
 
 ### 2. Endpoints Available to Unity:
@@ -125,7 +125,7 @@ Computed by the 5,000-neuron connectome and sent back to Unity:
 When the Python server receives the sensory payload, it translates 3D environmental values into biological Poisson firing rates:
 
 ```python
-# In unity_backend/sensory_encoder.py
+# In game_backend/sensory_encoder.py
 def process_game_sensory_frame(engine, data):
     vision = data.get("vision", {})
     taste = data.get("contact_taste", {})
@@ -163,7 +163,7 @@ def process_game_sensory_frame(engine, data):
 
 ## 5. Motor Decoding in Python Backend
 
-After stepping the GPU for 10–16 ms, the descending neuron activity is converted into physical forces (implemented in `unity_backend/motor_decoder.py` with neuromuscular smoothing):
+After stepping the GPU for 10–16 ms, the descending neuron activity is converted into physical forces (implemented in `game_backend/motor_decoder.py` with neuromuscular smoothing):
 
 ```python
 def decode_motor_outputs(engine, duration_sec):
@@ -401,7 +401,7 @@ public class FlyBrainClient : MonoBehaviour
 
 | Phase | Objective | Deliverables | Status |
 |---|---|---|---|
-| **Phase 1** | **Server Game Endpoint** | Dedicated WebSocket backend in `unity_backend/game_server.py` supporting real-time sensory ingestion, motor decoding, and mock client verification. | ✅ **Completed** |
+| **Phase 1** | **Server Game Endpoint** | Dedicated WebSocket backend in `game_backend/game_server.py` supporting real-time sensory ingestion, motor decoding, and mock client verification. | ✅ **Completed** |
 | **Phase 2** | **Unity Environment Setup** | Create new Unity 3D project, import 3D fly asset, add `NativeWebSocket` package. | In Progress |
 | **Phase 3** | **Sensor Integration** | Set up bilateral eye raycasts and mouth/tarsi collision triggers in `FlySensors.cs`. | Ready |
 | **Phase 4** | **Motor Physics & Locomotion** | Connect descending neuron torques to Unity Rigidbody in `FlyCharacterController.cs`. | Ready |

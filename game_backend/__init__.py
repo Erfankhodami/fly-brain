@@ -1,5 +1,5 @@
 """
-unity_backend
+game_backend
 
 Dedicated Python backend interfacing the 5,000-neuron Drosophila connectome subnetwork
 with Unity 3D game engines via high-speed WebSockets.
