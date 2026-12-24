@@ -1,5 +1,5 @@
 """
-unity_backend/config.py
+game_backend/config.py
 
 Configuration parameters for the Drosophila connectome Unity backend.
 """

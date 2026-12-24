@@ -305,20 +305,33 @@
       color: var(--cyan);
       margin-top: 2px;
     }
+    body[data-mode="game"] .standalone-only,
+    body[data-mode="standalone"] .game-only { display: none; }
+    #eye-val { font-size: 0.9rem; }
+    @media (max-width: 1050px) {
+      body[data-mode="game"] main { grid-template-columns: 220px minmax(0, 1fr) 250px; }
+    }
+    @media (max-width: 760px) {
+      body[data-mode="game"] { height: auto; }
+      body[data-mode="game"] header { height: auto; }
+      body[data-mode="game"] main { height: auto; grid-template-columns: minmax(0, 1fr); }
+      body[data-mode="game"] .center-col { height: 480px; grid-row: 1; }
+    }
   </style>
 </head>
-<body>
+<body data-mode="{{ dashboard_mode }}">
 
   <!-- Top Bar -->
   <header>
     <div class="header-title">
-      <span>🧠 Drosophila 5,000-Neuron Real-Time Subnetwork</span>
+      <span class="standalone-only">🧠 Drosophila 5,000-Neuron Real-Time Subnetwork</span>
+      <span class="game-only">Godot Fly Brain</span>
       <div class="status-badge" id="status-badge">
         <div class="pulse-dot"></div>
         <span id="status-text">Connecting...</span>
       </div>
     </div>
-    <div class="header-controls">
+    <div class="header-controls standalone-only">
       <button class="btn btn-primary" id="pause-btn">Pause</button>
       <button class="btn" id="reset-btn">Reset</button>
     </div>
@@ -328,7 +341,7 @@
   <main>
 
     <!-- Left Column: Stimulation Deck -->
-    <section class="panel">
+    <section class="panel standalone-only">
       <div class="panel-header">
         <span>Stimulation Deck</span>
         <span>⚡ Input</span>
@@ -395,19 +408,37 @@
       </div>
     </section>
 
+    <section class="panel game-only">
+      <div class="panel-header">Godot Sensors</div>
+      <div class="panel-body">
+        <div class="control-card">
+          <div class="control-title">Vision</div>
+          <div id="eye-val">Waiting for a frame</div>
+        </div>
+        <div class="control-card">
+          <div class="control-title" style="color: var(--green)">Sugar</div>
+          <div id="sugar-contact">—</div>
+        </div>
+        <div class="control-card">
+          <div class="control-title" style="color: var(--red)">Bitter</div>
+          <div id="bitter-contact">—</div>
+        </div>
+      </div>
+    </section>
+
     <!-- Center Column: Visualizers -->
     <section class="center-col">
       <!-- Neural Map Canvas -->
       <div class="canvas-container" id="map-container">
         <canvas id="neural-map"></canvas>
-        <div class="canvas-overlay">Drosophila 5,000-Neuron Map (RTX 3050 CUDA)</div>
+        <div class="canvas-overlay">Drosophila 5,000-Neuron Map</div>
         <div class="tooltip" id="tooltip"></div>
       </div>
 
       <!-- Live Spike Raster Canvas -->
       <div class="canvas-container" id="raster-container">
         <canvas id="raster-plot"></canvas>
-        <div class="canvas-overlay">Real-Time Spike Raster (Last 2.0s)</div>
+        <div class="canvas-overlay">Spike Raster · Last 2 s <span class="game-only">· One column per game tick</span></div>
       </div>
     </section>
 
@@ -456,13 +487,21 @@
         <div class="control-card">
           <div class="control-title">System & GPU Telemetry</div>
           <div class="telemetry-grid">
-            <div class="metric-box">
+            <div class="metric-box standalone-only">
               <div class="metric-name">Throughput</div>
-              <div class="metric-value" id="rt-val">1.3x</div>
+              <div class="metric-value" id="rt-val">—</div>
             </div>
-            <div class="metric-box">
+            <div class="metric-box standalone-only">
               <div class="metric-name">Step Latency</div>
-              <div class="metric-value" id="lat-val">72 μs</div>
+              <div class="metric-value" id="lat-val">—</div>
+            </div>
+            <div class="metric-box game-only">
+              <div class="metric-name">Game Frame</div>
+              <div class="metric-value" id="game-frame-val">—</div>
+            </div>
+            <div class="metric-box game-only">
+              <div class="metric-name">Compute / Tick</div>
+              <div class="metric-value" id="compute-val">—</div>
             </div>
             <div class="metric-box">
               <div class="metric-name">Sim Time</div>
@@ -470,10 +509,11 @@
             </div>
             <div class="metric-box">
               <div class="metric-name">GPU VRAM</div>
-              <div class="metric-value" id="vram-val">14 MB</div>
+              <div class="metric-value" id="vram-val">—</div>
             </div>
           </div>
         </div>
+        <div class="control-card game-only" id="motor-state">Waiting for motor commands</div>
 
       </div>
     </section>
@@ -486,6 +526,12 @@
     let neurons = [];
     let isPaused = false;
     let recentSpikes = []; // for raster plot: [{t, id, color}]
+    const gameMode = document.body.dataset.mode === "game";
+    let lastGameFrameAt = null;
+    let device = "";
+    let currentTime = 0;
+    let drawPending = false;
+    let flashLevels = new Float32Array(0);
 
     // DOM Elements
     const mapCanvas = document.getElementById("neural-map");
@@ -507,6 +553,8 @@
       mapCanvas.height = mapCanvas.parentElement.clientHeight;
       rasterCanvas.width = rasterCanvas.parentElement.clientWidth;
       rasterCanvas.height = rasterCanvas.parentElement.clientHeight;
+      drawNeuralMap();
+      drawRaster(currentTime);
     }
     window.addEventListener("resize", resizeCanvases);
     resizeCanvases();
@@ -516,14 +564,9 @@
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
       ws = new WebSocket(`${proto}//${window.location.host}/ws`);
 
-      ws.onopen = () => {
-        document.getElementById("status-text").innerText = "RTX 3050 Online";
-        document.getElementById("status-badge").style.color = "var(--green)";
-      };
-
       ws.onclose = () => {
-        document.getElementById("status-text").innerText = "Disconnected (Retrying...)";
-        document.getElementById("status-badge").style.color = "var(--red)";
+        lastGameFrameAt = null;
+        setStatus("Disconnected · retrying", "red");
         setTimeout(connectWS, 1000);
       };
 
@@ -531,26 +574,91 @@
         const msg = JSON.parse(event.data);
         if (msg.type === "init") {
           neurons = msg.coords;
-          drawNeuralMap([]);
+          flashLevels = new Float32Array(neurons.length);
+          recentSpikes = [];
+          currentTime = 0;
+          device = msg.device || "";
+          setStatus(gameMode ? "Waiting for Godot" : "Simulation online", gameMode ? "gold" : "green");
+          drawNeuralMap();
+          drawRaster(currentTime);
         } else if (msg.type === "frame") {
           handleFrame(msg.data);
+        } else if (msg.type === "game_disconnected") {
+          lastGameFrameAt = null;
+          setStatus("Waiting for Godot", "gold");
         }
       };
     }
     connectWS();
 
-    // Flash intensity buffer for 5000 neurons
-    let flashLevels = new Float32Array(5000);
+    function setStatus(message, color) {
+      const label = document.getElementById("status-text");
+      if (label.textContent === message) return;
+      label.textContent = message;
+      document.getElementById("status-badge").style.color = `var(--${color})`;
+    }
+
+    if (gameMode) {
+      setInterval(() => {
+        if (lastGameFrameAt !== null && performance.now() - lastGameFrameAt > 1500) {
+          setStatus("Waiting for Godot ticks", "gold");
+        }
+      }, 500);
+    }
+
+    function showGameTick(data) {
+      lastGameFrameAt = performance.now();
+      setStatus(`Live from Godot${device ? ` · ${device.toUpperCase()}` : ""}`, "green");
+      const {vision = {}, contact_taste: taste = {}} = data.sensors;
+      const {locomotion, feeding, telemetry} = data.motor;
+      document.getElementById("eye-val").textContent = vision.target_visible
+        ? `Target visible · L ${(vision.left_eye_intensity ?? 0).toFixed(2)} / R ${(vision.right_eye_intensity ?? 0).toFixed(2)}`
+        : "No target visible";
+      document.getElementById("sugar-contact").textContent = `${taste.touching_sugar ? "Contact" : "Clear"} · ${data.sugar_rate.toFixed(1)} Hz`;
+      document.getElementById("bitter-contact").textContent = `${taste.touching_bitter ? "Contact" : "Clear"} · ${data.bitter_rate.toFixed(1)} Hz`;
+      document.getElementById("game-frame-val").textContent = data.motor.frame_idx;
+      document.getElementById("compute-val").textContent = `${data.motor.compute_ms.toFixed(2)} ms`;
+      document.getElementById("mn9-rate-text").textContent = `${feeding.mn9_rate_hz.toFixed(1)} Hz`;
+      document.getElementById("mn9-bar").style.width = `${feeding.proboscis_extension * 100}%`;
+      document.getElementById("dna-text").textContent = `L: ${telemetry.dna02_left_hz.toFixed(1)} | R: ${telemetry.dna02_right_hz.toFixed(1)} Hz`;
+      document.getElementById("steering-needle").style.left = `${50 + locomotion.yaw_torque * 40}%`;
+      document.getElementById("odn-rate-text").textContent = `${telemetry.p9_odn1_hz.toFixed(1)} Hz`;
+      document.getElementById("odn-bar").style.width = `${locomotion.forward_thrust * 100}%`;
+      document.getElementById("motor-state").textContent = `Thrust ${locomotion.forward_thrust.toFixed(2)} · Yaw ${locomotion.yaw_torque.toFixed(2)} · ${feeding.is_eating ? "Eating" : locomotion.is_escaping ? "Escaping" : locomotion.is_walking ? "Walking" : "Idle"}`;
+    }
 
     function handleFrame(data) {
       if (data.paused) return;
 
       // Update Telemetry
       document.getElementById("time-val").innerText = `${data.t.toFixed(2)} s`;
+      document.getElementById("vram-val").textContent = data.vram_mb == null ? "—" : `${data.vram_mb.toFixed(0)} MB`;
+
+      if (gameMode) {
+        showGameTick(data);
+      } else {
+        showStandaloneTick(data);
+      }
+
+      for (const idx of data.spikes || []) {
+        flashLevels[idx] = 1.0;
+        if (neurons[idx]) recentSpikes.push({ t: data.t, id: idx, c: neurons[idx].c });
+      }
+      currentTime = data.t;
+      recentSpikes = recentSpikes.filter(spike => spike.t >= currentTime - 2.0);
+      if (!drawPending) {
+        drawPending = true;
+        requestAnimationFrame(() => {
+          drawPending = false;
+          drawNeuralMap();
+          drawRaster(currentTime);
+        });
+      }
+    }
+
+    function showStandaloneTick(data) {
       document.getElementById("rt-val").innerText = `${data.rt_ratio.toFixed(2)}x`;
       document.getElementById("lat-val").innerText = `${data.latency_us.toFixed(0)} μs`;
-      document.getElementById("vram-val").innerText = `${data.vram_mb.toFixed(0)} MB`;
-
       // Update Behavioral Gauges
       const rates = data.rates || {};
       const mn9Left = rates["MN9_left"] || 0;
@@ -574,30 +682,10 @@
       document.getElementById("odn-rate-text").innerText = `${odnAvg.toFixed(1)} Hz`;
       document.getElementById("odn-bar").style.width = `${Math.min(100, (odnAvg / 40) * 100)}%`;
 
-      // Spikes for flash & raster
-      const spiked = data.spikes || [];
-      for (let i = 0; i < spiked.length; i++) {
-        const idx = spiked[i];
-        flashLevels[idx] = 1.0;
-        if (neurons[idx]) {
-          recentSpikes.push({
-            t: data.t,
-            id: idx,
-            c: neurons[idx].c
-          });
-        }
-      }
-
-      // Decay older spikes in raster (keep last 2 seconds)
-      const cutoff = data.t - 2.0;
-      recentSpikes = recentSpikes.filter(s => s.t >= cutoff);
-
-      drawNeuralMap(spiked);
-      drawRaster(data.t);
     }
 
     // Canvas Rendering
-    function drawNeuralMap(spiked) {
+    function drawNeuralMap() {
       if (!neurons.length) return;
       const w = mapCanvas.width;
       const h = mapCanvas.height;
@@ -646,7 +734,7 @@
       for (let i = 0; i < recentSpikes.length; i++) {
         const sp = recentSpikes[i];
         const x = ((sp.t - tMin) / tSpan) * w;
-        const y = h - (sp.id / 5000) * h;
+        const y = h - ((sp.id + 0.5) / neurons.length) * h;
 
         rasterCtx.fillStyle = sp.c;
         rasterCtx.fillRect(x, y, 1.5, 1.5);

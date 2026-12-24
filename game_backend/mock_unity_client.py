@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-unity_backend/mock_unity_client.py
+game_backend/mock_unity_client.py
 
 Stand-alone 3D virtual environment simulator that mimics a Unity game client.
 Tests the entire closed-loop sensorimotor cycle with the Drosophila connectome server.
@@ -115,7 +115,7 @@ async def run_client(server_url: str):
         print("[CONNECTED] Connected to GPU Connectome Game Server!\n")
     except Exception as e:
         print(f"[ERROR] Failed to connect to server: {e}")
-        print("Ensure unity_backend/game_server.py is running first.")
+        print("Ensure game_backend/game_server.py is running first.")
         return
 
     # Wait for handshake

@@ -1,13 +1,13 @@
-# Drosophila Connectome - Dedicated Unity 3D Game Backend
+# Drosophila Connectome Game Backend
 
-This directory contains the dedicated Python backend and WebSocket communication pipeline that connects a 3D fly character in Unity to the real-time 5,000-neuron *Drosophila melanogaster* connectome subnetwork simulated on an NVIDIA RTX GPU.
+This Python backend connects a 3D fly in Godot or Unity to the real-time 5,000-neuron *Drosophila melanogaster* connectome subnetwork. The playable cube scene and dashboard are described in the [Godot integration guide](../document/godot_integration.md).
 
 ---
 
 ## 📁 Directory Structure
 
 ```text
-unity_backend/
+game_backend/
 ├── __init__.py             # Python package initialization
 ├── config.py               # Timing, network ports, scaling factors, threshold constants
 ├── sensory_encoder.py      # Encodes Unity 3D vision & taste colliders to biological firing rates (Hz)
@@ -27,7 +27,7 @@ Activate your Python/Conda environment (with PyTorch and Tornado) and run:
 
 ```bash
 # From the repository root:
-python unity_backend/game_server.py --port 8080 --device cuda
+python game_backend/game_server.py --port 8080 --device cuda
 ```
 
 The server will:
@@ -36,16 +36,17 @@ The server will:
 3. Expose the following endpoints:
    - **WebSocket**: `ws://127.0.0.1:8080/game_ws` (High-speed bidirectional sensory/motor link)
    - **HTTP Health**: `http://127.0.0.1:8080/health` (Telemetry and status)
+   - **Live dashboard** at `http://127.0.0.1:8080/` with a read-only WebSocket stream at `/ws`.
 
 ---
 
 ### 2. Verify with the Stand-alone Mock 3D Client
 
-Before launching Unity, you can verify closed-loop sensory-motor navigation using the built-in mock client:
+The mock client uses the `websockets` Python package. Run `python -m pip install websockets` in your environment if it is missing, then run the mock in a separate terminal.
 
 ```bash
 # In a separate terminal:
-python unity_backend/mock_unity_client.py --url ws://127.0.0.1:8080/game_ws
+python game_backend/mock_unity_client.py --url ws://127.0.0.1:8080/game_ws
 ```
 
 **Scenario Simulated:**

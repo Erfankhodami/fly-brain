@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-unity_backend/game_server.py
+game_backend/game_server.py
 
 Dedicated high-speed WebSocket backend connecting Unity 3D game characters
 to the real-time 5,000-neuron Drosophila brain running on NVIDIA RTX GPUs.
 
 Endpoints:
+- Dashboard: http://0.0.0.0:8080/
+- Dashboard WebSocket: ws://0.0.0.0:8080/ws
 - WebSocket: ws://0.0.0.0:8080/game_ws
 - HTTP:      http://0.0.0.0:8080/health
 """
 
 import argparse
-import asyncio
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -31,9 +31,10 @@ import tornado.websocket
 import tornado.ioloop
 
 from realtime_subnet_engine import RealtimeSubnetLIF, build_engine
-from unity_backend import config
-from unity_backend.sensory_encoder import SensoryEncoder
-from unity_backend.motor_decoder import MotorDecoder
+from game_backend import config
+from game_backend.sensory_encoder import SensoryEncoder
+from game_backend.motor_decoder import MotorDecoder
+from visual_server import IndexHandler, generate_neuron_coordinates
 
 
 class UnityGameServerManager:
@@ -57,7 +58,8 @@ class UnityGameServerManager:
             self.engine.capture_cuda_graph(block_size=self.steps_per_tick)
             print("CUDA Graph successfully captured!")
 
-        self.last_sensory_payload = {}
+        self.dashboard_coords = generate_neuron_coordinates(self.meta)
+        self.last_frame_spikes = None
         self.total_frames = 0
         self.total_sim_time = 0.0
 
@@ -85,6 +87,7 @@ class UnityGameServerManager:
 
         # 3. Extract Observed Spikes
         frame_spikes = (self.engine.spike_counts - pre_counts).cpu().numpy()
+        self.last_frame_spikes = frame_spikes
 
         # 4. Motor Output Decoding
         motor_payload = self.decoder.decode(frame_spikes, duration_sec=self.tick_bio_sec)
@@ -101,10 +104,34 @@ class UnityGameServerManager:
 
         return motor_payload
 
+    def dashboard_frame(self, sensory_data, motor_payload):
+        """Describe the same tick used to produce the game client's reply."""
+        spikes = self.last_frame_spikes
+        return {
+            "type": "frame",
+            "data": {
+                "t": motor_payload["timestamp"],
+                "spikes": np.flatnonzero(spikes).tolist(),
+                "sensors": sensory_data,
+                "motor": motor_payload,
+                "sugar_rate": float(spikes[self.encoder.sugar_indices].mean() / self.tick_bio_sec),
+                "bitter_rate": float(spikes[self.encoder.bitter_indices].mean() / self.tick_bio_sec),
+                "vram_mb": torch.cuda.memory_allocated(self.device) / 1024**2
+                if self.device.type == "cuda" else None,
+            },
+        }
+
 
 # Global manager and client registry
 manager: Optional[UnityGameServerManager] = None
 connected_game_clients: Set[tornado.websocket.WebSocketHandler] = set()
+dashboard_clients = set()
+
+
+def broadcast_dashboard(payload):
+    message = json.dumps(payload)
+    for client in tuple(dashboard_clients):
+        client.send_update(message)
 
 
 class HealthHandler(tornado.web.RequestHandler):
@@ -145,6 +172,8 @@ class GameWebSocketHandler(tornado.websocket.WebSocketHandler):
     def on_close(self):
         connected_game_clients.discard(self)
         print(f"[Unity WebSocket] Game client disconnected.")
+        if dashboard_clients and not connected_game_clients:
+            broadcast_dashboard({"type": "game_disconnected"})
 
     def on_message(self, message):
         """
@@ -157,14 +186,46 @@ class GameWebSocketHandler(tornado.websocket.WebSocketHandler):
             self.write_message(json.dumps(motor_response))
         except Exception as e:
             print(f"[Unity WebSocket Error] {e}")
+            return
+
+        if dashboard_clients:
+            broadcast_dashboard(manager.dashboard_frame(sensory_data, motor_response))
+
+
+class DashboardWebSocketHandler(tornado.websocket.WebSocketHandler):
+    def open(self):
+        dashboard_clients.add(self)
+        self._pending_write = self.write_message({
+            "type": "init",
+            "coords": manager.dashboard_coords,
+            "device": str(manager.device),
+        })
+
+    def on_close(self):
+        dashboard_clients.discard(self)
+
+    def on_message(self, message):
+        """Observer messages have no effect on the game simulation."""
+
+    def send_update(self, message):
+        # A slow browser may skip frames without queuing work for the game client.
+        if not self._pending_write.done():
+            return
+        try:
+            self._pending_write = self.write_message(message)
+        except tornado.websocket.WebSocketClosedError:
+            dashboard_clients.discard(self)
 
 
 def create_game_app():
     return tornado.web.Application(
         [
+            (r"/", IndexHandler, {"dashboard_mode": "game"}),
+            (r"/ws", DashboardWebSocketHandler),
             (config.HTTP_HEALTH_ROUTE, HealthHandler),
             (config.WS_ROUTE, GameWebSocketHandler),
         ],
+        template_path=str(REPO_ROOT / "code" / "static"),
         debug=False,
     )
 
@@ -188,6 +249,7 @@ def main():
     app.listen(args.port, address=config.HOST)
 
     print("\n[READY] Game Backend Server is listening for Unity connections:")
+    print(f"  -> Live dashboard: http://localhost:{args.port}/")
     print(f"  -> WebSocket URL : ws://localhost:{args.port}{config.WS_ROUTE}")
     print(f"  -> Health Check  : http://localhost:{args.port}{config.HTTP_HEALTH_ROUTE}")
     print("Press Ctrl+C to terminate.")

@@ -1,5 +1,5 @@
 """
-unity_backend/motor_decoder.py
+game_backend/motor_decoder.py
 
 Decodes spiking neural activity of descending command neurons and feeding motor neurons
 into 3D physics variables (thrust, torque, proboscis extension, animation states) for Unity.
