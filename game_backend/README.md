@@ -114,8 +114,7 @@ Returned to Unity in $< 3\text{ ms}$:
 
 ## 🎮 Unity 3D Integration
 
-Complete C# source code and scene setup instructions for Unity are available in:
-👉 [`document/unity_simulation_plan.md`](../document/unity_simulation_plan.md)
+The game simulation plan includes the Unity C# scripts and scene setup instructions. [Game simulation plan](../document/game_simulation_plan.md)
 
 ### Key Unity Scripts:
 1. **`FlySensors.cs`**: Calculates bilateral compound eye intensity and raycast target detection.

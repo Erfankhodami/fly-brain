@@ -44,7 +44,7 @@ albedo_color = Color(0.06, 0.2, 0.25, 1)
 
 [sub_resource type="BoxMesh" id="NoseMesh"]
 material = SubResource("NoseMaterial")
-size = Vector3(0.54, 0.13, 0.05)
+size = Vector3(1.6667783, 0.13, 0.05)
 
 [sub_resource type="StandardMaterial3D" id="ProboscisMaterial"]
 albedo_color = Color(1, 0.53, 0.18, 1)
@@ -93,7 +93,7 @@ text = "Sugar"
 font_size = 56
 
 [node name="BitterCube" type="Area3D" parent="." unique_id=495402983]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.15, 0.45, -2.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2889032, 0.45, -3.30482)
 collision_layer = 0
 monitorable = false
 
@@ -101,7 +101,7 @@ monitorable = false
 shape = SubResource("TasteShape")
 
 [node name="CubeMesh" type="MeshInstance3D" parent="BitterCube" unique_id=1492371808]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31163192, 2.3841858e-07, -0.5331218)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.015379906, 2.3841858e-07, -0.011550903)
 material_override = SubResource("BitterMaterial")
 mesh = SubResource("FoodMesh")
 
@@ -119,7 +119,8 @@ script = ExtResource("1_a202f")
 sugar_cube = NodePath("../SugarCube")
 bitter_cube = NodePath("../BitterCube")
 telemetry_label = NodePath("../HUD/Readout/Telemetry")
-walk_speed = 15.805
+walk_speed = 5.045
+sight_range = 16.99
 
 [node name="Body" type="CollisionShape3D" parent="Fly" unique_id=1593070227]
 shape = SubResource("FlyShape")
@@ -128,7 +129,7 @@ shape = SubResource("FlyShape")
 mesh = SubResource("FlyMesh")
 
 [node name="Eyes" type="MeshInstance3D" parent="Fly" unique_id=787812045]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, -0.51)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.010272622, 0.15999997, -0.50999975)
 mesh = SubResource("NoseMesh")
 
 [node name="Proboscis" type="MeshInstance3D" parent="Fly" unique_id=1425753323]

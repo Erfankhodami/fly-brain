@@ -1,4 +1,4 @@
-# Full Implementation Plan: Connecting the 5,000-Neuron Drosophila Brain to a Unity 3D Game
+# Full Implementation Plan: Connecting the 5,000-Neuron Drosophila Brain to a 3D Game
 
 This document outlines the complete architectural design, network protocol, C# game scripts, sensory-motor mapping, and phase-by-phase implementation plan for controlling an autonomous, biologically driven 3D fruit fly character in **Unity** using the real-time **5,000-neuron connectome engine**.
 

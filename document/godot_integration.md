@@ -7,6 +7,10 @@ Godot sends sensor readings over WebSocket. The Python server advances the brain
 Run this command from the `fly-brain` repo root in your `brain-fly` environment.
 
 ```bash
+# 1. Activate the brain-fly conda environment
+conda activate brain-fly
+
+# 2. Run the Game server
 python game_backend/game_server.py --device cuda --port 8080
 ```
 
@@ -18,18 +22,19 @@ Import `Godot_project/fly's-brain/project.godot` from this repository into Godot
 
 | Control | Action |
 | --- | --- |
-| **WASD** or **arrow keys** | Move the sugar cube across the floor while the fly runs. |
+| **Tab** | Switch the selected cube between sugar and bitter. The HUD shows the selection. |
+| **WASD** or **arrow keys** | Move the selected cube while the fly runs. |
 | **1** | Place the fly in contact with sugar. |
 | **2** | Place the fly in contact with bitter. |
 | **R** | Return the fly to its starting pose. |
 
-When using the embedded Game view, select **Input** in its toolbar and click inside the game to give it keyboard focus. The sugar cube reads physical key presses and moves its taste area along with its mesh. [Godot game input modes](https://docs.godotengine.org/en/4.7/tutorials/editor/game_embedding.html#interaction-mode)
+When using the embedded Game view, select **Input** in its toolbar and click inside the game to give it keyboard focus. Each cube's taste area moves with its mesh. [Godot game input modes](https://docs.godotengine.org/en/4.7/tutorials/editor/game_embedding.html#interaction-mode)
 
 ### How the prototype is wired
 
 - `fly.gd` calculates left and right eye intensity from the nearest food cube in view and reads each food's `Area3D` overlap. It applies the returned thrust and yaw to the fly and uses proboscis extension to show feeding.
 - `fly_server.gd` runs the fly's `BrainLink`. It connects to `ws://127.0.0.1:8080/game_ws`, waits for the handshake, and keeps one sensor message in flight at a time. The HUD reads replies from this same connection.
-- `sugar_cube.gd` handles keyboard movement. Both food cubes can also be repositioned in the running scene using the editor's **Remote** tree and their X/Z positions.
+- `sugar_cube.gd` handles keyboard selection and movement for both food cubes. Both can also be repositioned in the running scene using the editor's **Remote** tree and their X/Z positions.
 
 ### What we verified
 
