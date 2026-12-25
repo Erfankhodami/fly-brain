@@ -9,7 +9,53 @@ Based on the paper
 entire adult Drosophila brain reveals insights into sensorimotor processing*](https://www.biorxiv.org/content/10.1101/2023.05.02.539144v1)
 (Shiu et al.).
 
-## Usage
+## Run the Godot prototype
+
+The Godot demo lets you watch a cube-shaped fly react to sugar and bitter food while its brain activity streams to a browser dashboard. The demo uses a bundled 5,000-neuron subnetwork with 512,210 connections.
+
+### 1. Get the code
+
+For a fresh checkout, clone the fork's `main` branch.
+
+```bash
+git clone --branch main https://github.com/Erfankhodami/fly-brain.git
+cd fly-brain
+```
+
+If you already cloned this fork, run `git switch main` and `git pull --ff-only origin main` from the repository root.
+
+### 2. Start the Python brain server
+
+Install Godot 4.7 or later. For a CPU smoke test on Windows or Linux, create a small Conda environment from the repository root and start the backend. CPU mode may run slower than real time.
+
+```bash
+conda create -n fly-game python=3.11 pip
+conda activate fly-game
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install numpy tornado
+python game_backend/game_server.py --device cpu --port 8080
+```
+
+For real-time testing on an NVIDIA GPU, use an environment with CUDA-enabled PyTorch, NumPy, and Tornado. If you already have the `brain-fly` environment with CUDA working, activate it and run `python game_backend/game_server.py --device cuda --port 8080`. [PyTorch installation instructions](https://pytorch.org/get-started/locally/)
+
+Keep the server running and open [the health endpoint](http://127.0.0.1:8080/health). It should report `online` before you start the game.
+
+### 3. Run and test the fly
+
+1. In Godot's Project Manager, import [`Godot_project/fly's-brain/project.godot`](Godot_project/fly%27s-brain/project.godot), open it, and press **F5**.
+2. Click inside the game and wait for **Live** in the Godot HUD. If you're using the embedded Game view, select **Input** in its toolbar first.
+3. Use **Tab** to select sugar or bitter, then **WASD** or the **arrow keys** to move the selected cube. Press **1** to place the fly in sugar contact, **2** for bitter contact, or **R** to return it to its starting pose.
+4. Open the [live brain dashboard](http://127.0.0.1:8080/). Press **1** in Godot and watch for sugar contact, sugar receptor spikes, and the MN9 feeding rate. Use **Game Frame** to compare the same tick across Godot and the browser.
+
+### How the prototype works
+
+1. Godot calculates left and right eye intensity from the nearest food cube in view and detects taste through overlap with the food's `Area3D`. The fly sends those readings as JSON to the Python server over `/game_ws`.
+2. Python maps the readings to stimulation rates and advances the PyTorch leaky integrate-and-fire network by 166 steps of 0.1 ms each. It decodes the resulting spikes into thrust, steering, and feeding commands, which Godot applies to the fly.
+3. The same server streams spikes, sensors, and motor commands from that tick to the read-only dashboard. Godot advances the simulation through its sensor messages.
+
+The 5,000-neuron network was extracted from FlyWire v783 by selecting sensory and motor circuits and their strongest directly connected partners. Its sparse weights and neuron metadata are included in the repository. [Subnetwork extraction](code/extract_subnetwork.py) · [Godot integration guide](document/godot_integration.md) · [Game backend](game_backend/README.md)
+
+## Benchmark usage
 
 With this computational model, one can manipulate the neural activity of a set of _Drosophila_ neurons.
 The output of the model is the spike times and rates of all affected neurons.
@@ -297,7 +343,7 @@ and folder structure. The five main backends run from `brain-fly` plus a
 system-level NEST GPU install; Brian2GeNN runs from `brain-fly-brian2genn`
 because of its Brian2 version pin.
 
-## Quickstart
+## Benchmark quickstart
 
 ```bash
 # Create the conda environment (includes CUDA-enabled PyTorch)
